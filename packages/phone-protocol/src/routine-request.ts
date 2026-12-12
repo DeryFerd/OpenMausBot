@@ -101,6 +101,8 @@ export type RoutineRequestOperation =
  * a routine that has any is not offered an Undo for its update or delete. */
 export interface RoutineRequestSnapshot extends RoutineRequestDefinition {
   enabled: boolean;
+  /** The person's own push line. A bot never sets it; kept so that undoing a delete brings it back. */
+  pushLine?: string;
   target?: "room-goal";
   groupId?: string;
   resultsThreadId?: string;
@@ -141,6 +143,6 @@ export interface RoutineRequestCardData {
  * routine card nobody answered is from before that and has expired. */
 export function awaitsScriptApproval(request: Pick<RoutineRequestCardData, "operation"> | undefined): boolean {
   const operation = request?.operation;
-  if (operation?.action === "create") return Boolean(operation.routine.script);
-  return operation?.action === "update" && Boolean(operation.changes.script);
+  if (operation?.action === "create") return Boolean(operation.routine?.script);
+  return operation?.action === "update" && Boolean(operation.changes?.script);
 }
