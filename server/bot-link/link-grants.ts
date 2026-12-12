@@ -38,13 +38,16 @@ export function createLinkGrants(deps: { dataDir: string; now?: () => number; lo
       if (on) places[peer] = { at: now() }; else delete places[peer];
       try { write(); } catch (error) { places = before; throw error; }
     },
-    /** A place's link ended: its grant ends with it, so the same place linked again asks again. */
+    /** A place's link ended: its grant ends with it, so the same place linked again asks again. It ends at once, in
+     * memory, whatever the disk says. When the shorter list cannot be written down, the file goes instead, so a restart
+     * reads no grant at all (every place asks again) rather than bringing this one back. */
     forget(peer: string): void {
       if (!Object.hasOwn(places, peer)) return;
-      const before = places;
       places = { ...places };
       delete places[peer];
-      try { write(); } catch (error) { places = before; throw error; }
+      try { write(); } catch {
+        try { rmSync(file, { force: true }); } catch (error) { deps.log?.(`bot link: the commands grants file could not be removed (${String(error)})`); }
+      }
     },
   };
 }

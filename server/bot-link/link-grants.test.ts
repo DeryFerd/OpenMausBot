@@ -23,14 +23,14 @@ const PEER = "0123abcd";
 /** A second place, so revoking the first still has a file to write (an empty list removes the file instead). */
 const OTHER = "4567cdef";
 
-/** A place's grant is what lets work from another server run commands here, so the person's "off" must survive a
- * restart: it is only in force once it was written down. */
+/** A place's grant is what lets work from another server run commands here, so the person's "off" must hold at once
+ * and survive a restart. */
 describe("a place's command grant", () => {
   let dir = "";
   afterEach(() => { disk.full = false; if (dir) rmSync(dir, { recursive: true, force: true }); dir = ""; });
   const grantsIn = (dataDir: string) => createLinkGrants({ dataDir });
 
-  it("keeps the grant, and says so, when revoking it could not be written down", () => {
+  it("ends at once when revoking it could not be written down, and a restart brings back no grant", () => {
     dir = mkdtempSync(join(tmpdir(), "omb-grants-"));
     const grants = grantsIn(dir);
     grants.set(PEER, true);
@@ -38,9 +38,12 @@ describe("a place's command grant", () => {
     expect(grants.granted(PEER)).toBe(true);
 
     disk.full = true;
-    expect(() => grants.forget(PEER)).toThrow("the disk is full");
-    expect(grants.granted(PEER), "memory and disk must agree").toBe(true);
-    expect(grantsIn(dir).granted(PEER), "and nothing was written").toBe(true);
+    expect(() => grants.forget(PEER)).not.toThrow();
+    expect(grants.granted(PEER), "the link ended, so the grant ends now").toBe(false);
+    expect(grants.granted(OTHER), "another place keeps its grant until a restart").toBe(true);
+    const restarted = grantsIn(dir);
+    expect(restarted.granted(PEER), "a restart must not bring it back").toBe(false);
+    expect(restarted.granted(OTHER), "the file went, so every place asks again").toBe(false);
   });
 
   it("revokes it for good once the write succeeds", () => {
